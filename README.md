@@ -1,8 +1,10 @@
 # Probability fields of CI counterexamples
 
-For every real algebraic number $\alpha$, one finite conditional independence
+For every real algebraic number $\alpha$, one finite conditional independence (CI)
 implication has a counterexample over a real subfield $K$ exactly when
-$\alpha \in K$. A binary counterexample attains $\mathbb{Q}(\alpha)$. Taking $\alpha = \sqrt{2}$ answers
+$\alpha \in K$. A binary counterexample has probability field exactly
+$\mathbb{Q}(\alpha)$. Other counterexamples may use arbitrary finite alphabets.
+Taking $\alpha = \sqrt{2}$ answers
 [Matúš's rationality question](https://doi.org/10.1017/S0963548399003740)
 in the negative.
 
@@ -42,3 +44,16 @@ LEAN_NUM_THREADS=1 lake comparator --paranoid
   [Circuits](Matrat/Circuit.lean) evaluate a scaled rational polynomial.
   [Root isolation](Matrat/Polynomial.lean) recovers $\alpha$ from the source
   coefficient, a signed sum of joint probabilities.
+
+## Citation and license
+
+Tobias Boege. *Probability fields of counterexamples to conditional independence
+implications (Lean 4 formalization)*. Version 1.0.0. Zenodo.
+`https://doi.org/10.5281/zenodo.<version-record-id>`
+
+[CITATION.cff](CITATION.cff) contains the citation metadata.
+The formalization is released under the [Apache License 2.0](LICENSE).
+
+## AI disclosure
+
+*To be completed by the author.*
