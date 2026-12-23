@@ -1,4 +1,5 @@
 name = "matrat"
+version = "0.1.0"
 defaultTargets = ["Solution"]
 
 [[require]]

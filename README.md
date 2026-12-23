@@ -48,7 +48,7 @@ LEAN_NUM_THREADS=1 lake comparator --paranoid
 ## Citation and license
 
 Tobias Boege. *Probability fields of counterexamples to conditional independence
-implications (Lean 4 formalization)*. Version 1.0.0. Zenodo.
+implications (Lean 4 formalization)*, v0.1.0. Zenodo.
 `https://doi.org/10.5281/zenodo.<version-record-id>`
 
 [CITATION.cff](CITATION.cff) contains the citation metadata.
