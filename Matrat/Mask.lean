@@ -1,4 +1,6 @@
-import Matrat.Fair
+module
+
+public import Matrat.Fair
 
 /-!
 # Common additive coordinates
@@ -9,6 +11,7 @@ mask lets us move these translations across the table R + S. This proves
 the group laws directly, including in the one-point case.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

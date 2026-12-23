@@ -1,5 +1,7 @@
-import Matrat.Fourier
-import Mathlib.Tactic.FieldSimp
+module
+
+public import Matrat.Fourier
+public import Mathlib.Tactic.FieldSimp
 
 /-!
 # Finite binary circuits
@@ -9,6 +11,7 @@ the input bias β to r. We track the output symbolically as a function of r.
 Taking products of experiments supplies independent copies at each gate.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

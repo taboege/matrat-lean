@@ -1,4 +1,6 @@
-import Matrat.Probability
+module
+
+public import Matrat.Probability
 
 /-!
 # The positive CI theory of a binary experiment
@@ -8,6 +10,7 @@ form a tuple of indices. Matching that tuple in another realization suffices
 to transfer independence, including independence of whole blocks.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

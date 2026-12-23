@@ -1,5 +1,7 @@
-import Matrat.Action
-import Mathlib.Data.Fintype.Pi
+module
+
+public import Matrat.Action
+public import Mathlib.Data.Fintype.Pi
 
 /-!
 # A separating Boolean coordinate
@@ -10,6 +12,7 @@ commute and that a change of f changes its action. A common eigenvector
 then supplies an exact bit for every variable simultaneously.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

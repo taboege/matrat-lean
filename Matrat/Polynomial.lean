@@ -1,9 +1,11 @@
-import Matrat.Circuit
-import Mathlib.Algebra.Polynomial.Roots
-import Mathlib.Algebra.Order.Archimedean.Real.Basic
+module
+
+public import Matrat.Circuit
+public import Mathlib.Algebra.Polynomial.Roots
 
 /-! Rational affine isolation of a real root and its binary polynomial test. -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Polynomial

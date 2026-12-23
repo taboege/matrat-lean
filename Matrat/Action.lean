@@ -1,4 +1,6 @@
-import Matrat.Mask
+module
+
+public import Matrat.Mask
 
 /-!
 # Multiplication on differences
@@ -9,6 +11,7 @@ b + Q at two points gives the same action on differences of arbitrary b.
 Applying this to a second fresh bit gives composition of the actions.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

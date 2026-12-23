@@ -1,8 +1,10 @@
-import Mathlib.Basic.Real.Basic
-import Mathlib.Algebra.Algebra.Rat
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Algebra.Field.Subfield.Basic
-import Mathlib.RingTheory.Algebraic.Defs
+module
+
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Algebra.Algebra.Rat
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.Field.Subfield.Basic
+public import Mathlib.RingTheory.Algebraic.Defs
 
 /-!
 # Finite conditional independence
@@ -12,6 +14,7 @@ each row is distinct. Thus the weights are precisely the nonzero elementary
 probabilities. Only finitely many values of the common alphabet occur.
 -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 

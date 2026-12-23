@@ -1,7 +1,10 @@
-import Matrat.Projection
+module
+
+public import Matrat.Projection
 
 /-! The binary Fourier coefficient, fair selection and comparison of laws. -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

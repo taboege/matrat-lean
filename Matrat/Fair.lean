@@ -1,5 +1,8 @@
-import Matrat.Model
+module
 
+public import Matrat.Model
+
+@[expose] public section
 noncomputable section
 namespace Matrat
 open Sample

@@ -1,11 +1,14 @@
-import Matrat.Definitions
-import Mathlib.Data.ZMod.Basic
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
+module
+
+public import Matrat.Definitions
+public import Mathlib.Data.ZMod.Basic
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
 
 /-! Finite expectations, independent products and the two CI tests used below. -/
 
+@[expose] public section
 noncomputable section
 namespace Matrat
 
