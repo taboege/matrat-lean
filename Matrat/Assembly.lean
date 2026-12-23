@@ -1,6 +1,7 @@
 module
 
 public import Matrat.Polynomial
+public import Matrat.Elementary
 
 /-! Assembly of the implication and the binary counterexample. -/
 
@@ -63,15 +64,17 @@ instance {I : Type} [Finite I] : Finite (CI I) :=
 
 theorem assemble (α : ℝ) (h : IsAlgebraic ℚ α) :
     ∃ (I : Type) (_ : Finite I) (Γ : Set (CI I)) (i : I),
+      (∀ c ∈ Γ, c.elementary) ∧
       (∀ L : Law I, L.counterexample Γ i → α ∈ L.field) ∧
       ∃ L : Law I, L.binary ∧ L.counterexample Γ i ∧ L.field ≤ Subfield.closure {α} := by
   classical
   obtain ⟨m,s,w,hs,force⟩ := compute α h
   let L := experiment (enlarged m)
-  let Γ := {c | L.holds c}
-  refine ⟨Bits (enlarged m), inferInstance, Γ, source s, ?_, L, ?_, ⟨fun _ e => e, ?_⟩, ?_⟩
+  let Γ := {c : CI _ | c.elementary ∧ L.holds c}
+  refine ⟨Bits (enlarged m), inferInstance, Γ, source s, fun _ e => e.1,
+    ?_, L, ?_, ⟨fun _ e => e.2, ?_⟩, ?_⟩
   · intro N hn
-    let a := fromLaw N (fun c hc => hn.1 c hc)
+    let a := fromLaw N (L.transfer N (fun c he hc => hn.1 c ⟨he,hc⟩))
     obtain ⟨R, hr⟩ := extract a s ((varies_iff N _).mpr hn.2)
     exact force _ R hr N.field (fun u => Subfield.subset_closure (Set.mem_range_self u))
   · exact fun f => ⟨(0 : B), (1 : B), fun u => bit (f u)⟩

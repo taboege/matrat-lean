@@ -11,7 +11,8 @@ public import Mathlib.RingTheory.Algebraic.Defs
 
 A sample lists the support, so all its weights are positive. In a joint law
 each row is distinct. Thus the weights are precisely the nonzero elementary
-probabilities. Only finitely many values of the common alphabet occur.
+probabilities. The alphabet is unrestricted. Only finitely many values
+occur, and different variables may use different subsets of the alphabet.
 -/
 
 @[expose] public section
@@ -37,6 +38,7 @@ variable {I : Type} (L : Law I)
 def Law.binary : Prop :=
   ∀ i, ∃ a b, ∀ u, L.X i u = a ∨ L.X i u = b
 
+/-- The smallest real subfield containing all joint probabilities, hence also ℚ. -/
 def Law.field : Subfield ℝ := Subfield.closure (Set.range L.p)
 
 /-- The three sets of indices need not be disjoint. -/
@@ -44,6 +46,10 @@ structure CI (I : Type) where
   left : Set I
   right : Set I
   given : Set I
+
+/-- An elementary statement may have i = j. This expresses functional dependence. -/
+def CI.elementary (c : CI I) : Prop :=
+  ∃ i j, c.left = {i} ∧ c.right = {j} ∧ i ∉ c.given ∧ j ∉ c.given
 
 def Law.agree (s : Set I) (u v : L.Ω) : Prop := ∀ i ∈ s, L.X i u = L.X i v
 
@@ -55,7 +61,9 @@ def Law.onFiber (s : Set I) (u : L.Ω) (f : L.Ω → ℝ) : ℝ := by
   classical
   exact ∑ v, if L.agree s u v then L.p v * f v else 0
 
-/-- Conditional factorization for all real functions of the two tuples. -/
+/-- For each conditioning value of positive probability, the conditional expectation
+of the product factors for all functions of the two tuples. Multiplying through
+by the squared mass of the conditioning fiber removes the denominators. -/
 def Law.holds (c : CI I) : Prop :=
   ∀ f g, L.depends c.left f → L.depends c.right g → ∀ u,
     L.onFiber c.given u (fun v => f v * g v) * L.onFiber c.given u (fun _ => 1) =
