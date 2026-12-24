@@ -3,13 +3,20 @@ module
 public import Matrat.Circuit
 public import Mathlib.Algebra.Polynomial.Roots
 
-/-! Rational affine isolation of a real root and its binary polynomial test. -/
+/-!
+# Isolating a real algebraic number
+
+We choose a rational affine map sending the possible biases of a nonconstant
+bit into an interval containing just one root of a rational polynomial.
+The circuit has zero output bias exactly at the desired input bias.
+-/
 
 @[expose] public section
 noncomputable section
 namespace Matrat
 open Polynomial
 
+/-- Composing a scaled computation with a rational polynomial preserves computability up to scale. -/
 theorem Scaled.eval {K : Subfield ℝ} {β : ℝ} {p : ℝ → ℝ} (h : Scaled K β p) (q : ℚ[X]) :
     Scaled K β (fun t => aeval (p t) q) := by
   induction q using Polynomial.induction_on with
@@ -45,22 +52,39 @@ theorem isolate (α : ℝ) (s : Set ℝ) (h : s.Finite) :
     · have a := min_le_left δ |y - α|
       exact k x p (by linarith) (by linarith)
 
-/-- After a rational change of coordinates the only admissible root is β.
-The sign of the input is fixed by the action of the constant bit 1. -/
-theorem test (α : ℝ) (h : IsAlgebraic ℚ α) :
+/-- We choose a rational interval (a − b, a + b) containing α. No root of q
+other than α lies in the interval. We parametrize it by a + b · r. -/
+theorem isolating_interval (α : ℝ) (q : ℚ[X]) (nq : q ≠ 0) :
+    ∃ a b : ℚ, 0 < (b : ℝ) ∧ (a : ℝ) < α ∧ α < (a : ℝ) + b ∧
+      ∀ r : ℝ, (-1 < r ∧ r < 1) → aeval ((a : ℝ) + b * r) q = 0 → (a : ℝ) + b * r = α := by
+  have nz : q.map (algebraMap ℚ ℝ) ≠ 0 := by
+    intro e
+    apply nq
+    exact Polynomial.map_injective _ (algebraMap ℚ ℝ).injective (by rw [e, Polynomial.map_zero])
+  obtain ⟨δ, pos, unique⟩ := isolate α _ (finite_setOfPred_isRoot nz)
+  obtain ⟨b, hb, small⟩ := exists_rat_btwn (show 0 < δ / 2 by linarith)
+  obtain ⟨a, ha, upper⟩ := exists_rat_btwn (show α - (b : ℝ) < α by linarith)
+  refine ⟨a, b, hb, upper, by linarith, ?_⟩
+  intro r hr root
+  have lower := mul_lt_mul_of_pos_left hr.1 hb
+  have higher := mul_lt_mul_of_pos_left hr.2 hb
+  apply unique
+  · change (q.map _).IsRoot _
+    rwa [IsRoot.def, eval_map, ← aeval_def]
+  · linarith
+  · linarith
+
+/-- A circuit evaluates a nonzero multiple of q(a + b · r). If its output
+is fair and the input is nonconstant, α = a + b · r belongs to every real
+subfield containing the input bias r. -/
+theorem polynomial_test (α : ℝ) (h : IsAlgebraic ℚ α) :
     let K := Subfield.closure {α}
     ∃ (β : ℝ) (p : ℝ → ℝ), (-1 < β ∧ β < 1) ∧ β ∈ K ∧
       Computes K β p ∧ p β = 0 ∧
       ∀ r : ℝ, (-1 < r ∧ r < 1) → p r = 0 → ∀ L : Subfield ℝ, r ∈ L → α ∈ L := by
   intro K
   obtain ⟨q, nq, hq⟩ := h
-  have nz : q.map (algebraMap ℚ ℝ) ≠ 0 := by
-    intro e
-    apply nq
-    exact Polynomial.map_injective _ (algebraMap ℚ ℝ).injective (by rw [e, Polynomial.map_zero])
-  obtain ⟨δ, pos, unique⟩ := isolate α _ (finite_setOfPred_isRoot nz)
-  obtain ⟨b, hb, small⟩ := exists_rat_btwn (show 0 < δ/2 by linarith)
-  obtain ⟨a, ha, upper⟩ := exists_rat_btwn (show α - (b : ℝ) < α by linarith)
+  obtain ⟨a, b, hb, lower, upper, unique⟩ := isolating_interval α q nq
   let β := (α - (a : ℝ)) / (b : ℝ)
   have bounds : -1 < β ∧ β < 1 := by
     exact ⟨(lt_div_iff₀ hb).mpr (by linarith), (div_lt_iff₀ hb).mpr (by linarith)⟩
@@ -77,15 +101,7 @@ theorem test (α : ℝ) (h : IsAlgebraic ℚ α) :
     rw [eq, hq, mul_zero]
   · intro r hr e L hL
     have root : aeval ((a : ℝ) + b * r) q = 0 := (mul_eq_zero.mp e).resolve_left hc
-    have l := (mul_lt_mul_of_pos_left hr.1 hb)
-    have u := (mul_lt_mul_of_pos_left hr.2 hb)
-    have er : (a : ℝ) + b * r = α := by
-      apply unique
-      · change (q.map _).IsRoot _
-        rwa [IsRoot.def, eval_map, ← aeval_def]
-      · linarith
-      · linarith
-    rw [← er]
+    rw [← unique r hr root]
     exact L.add_mem (SubfieldClass.ratCast_mem _ a)
       (L.mul_mem (SubfieldClass.ratCast_mem _ b) hL)
 

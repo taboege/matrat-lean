@@ -6,9 +6,10 @@ public import Mathlib.Tactic.FieldSimp
 /-!
 # Finite binary circuits
 
-A circuit comes with its binary law. A reading of that law may change
-the input bias β to r. We track the output symbolically as a function of r.
-Taking products of experiments supplies independent copies at each gate.
+We construct a probability space and an output bit for each operation.
+If all input biases change from β to r while fair bits stay fair, the output
+bias must be the specified function of r. Products of probability spaces
+supply the independent inputs needed at each step.
 -/
 
 @[expose] public section
@@ -18,6 +19,7 @@ open Sample
 
 variable {m n d : Sample} {K : Subfield ℝ} {β r : ℝ}
 
+/-- All row probabilities of the experiment lie in K. -/
 def Over (K : Subfield ℝ) (m : Sample) : Prop := ∀ u, m.p u ∈ K
 
 theorem Over.prod (h : Over K m) (k : Over K n) : Over K (m.prod n) :=
@@ -26,21 +28,22 @@ theorem Over.prod (h : Over K m) (k : Over K n) : Over K (m.prod n) :=
 theorem over_coin (K : Subfield ℝ) : Over K coin :=
   fun _ => K.div_mem K.one_mem (by norm_num)
 
+/-- A single nonconstant bit with prescribed bias β. -/
 abbrev input (β : ℝ) (h : -1 < β ∧ β < 1) : Sample where
-  Ω := B
+  Ω := Bit
   p x := if x = 0 then (1 + β) / 2 else (1 - β) / 2
   pos x := by split <;> linarith [h.1, h.2]
   total := by
-    change ∑ x : Fin 2, (if x = 0 then (1+β)/2 else (1-β)/2) = 1
+    change ∑ x : Fin 2, (if x = 0 then (1 + β) / 2 else (1 - β) / 2) = 1
     rw [Fin.sum_univ_two]
     simp
     ring
 
 theorem input_bias (h : -1 < β ∧ β < 1) : bias (m := input β h) id = β := by
-  change ∑ x : Fin 2, (if x = 0 then (1+β)/2 else (1-β)/2) * sign x = β
+  change ∑ x : Fin 2, (if x = 0 then (1 + β) / 2 else (1 - β) / 2) * sign x = β
   rw [Fin.sum_univ_two]
-  change (if (0 : B) = 0 then _ else _) * sign 0 +
-    (if (1 : B) = 0 then _ else _) * sign 1 = β
+  change (if (0 : Bit) = 0 then _ else _) * sign 0 +
+    (if (1 : Bit) = 0 then _ else _) * sign 1 = β
   simp
   ring
 
@@ -51,20 +54,21 @@ theorem over_input (h : -1 < β ∧ β < 1) (e : β ∈ K) : Over K (input β h)
   · exact K.div_mem (K.add_mem K.one_mem e) (by norm_num)
   · exact K.div_mem (K.sub_mem K.one_mem e) (by norm_num)
 
-/-- Source copies agree and selectors stay fair. -/
-structure Calibrated (R : Reading m n) (β r : ℝ) : Prop where
-  copy (x : Bits m) : bias x = β → bias (R.Y x) = r
-  fair (x : Bits m) : bias x = 0 → bias (R.Y x) = 0
+/-- Any bit of bias β acquires bias r, and every fair bit stays fair. These
+conditions apply also to the output, which is crucial when its bias is zero. -/
+structure BiasConditions (R : BitHom m n) (β r : ℝ) : Prop where
+  copy (x : Bits m) : bias x = β → bias (R.map x) = r
+  fair (x : Bits m) : bias x = 0 → bias (R.map x) = 0
 
-abbrev Reading.left (R : Reading (m.prod d) n) : Reading m n where
-  Y f := R.Y (fun u => f u.1)
+abbrev BitHom.left (R : BitHom (m.prod d) n) : BitHom m n where
+  map f := R.map (fun u => f u.1)
   add _ _ := R.add _ _
   mul _ _ := R.mul _ _
   one := R.one
   ind _ _ i := R.ind _ _ (i.fst d)
 
-abbrev Reading.right (R : Reading (m.prod d) n) : Reading d n where
-  Y f := R.Y (fun u => f u.2)
+abbrev BitHom.right (R : BitHom (m.prod d) n) : BitHom d n where
+  map f := R.map (fun u => f u.2)
   add _ _ := R.add _ _
   mul _ _ := R.mul _ _
   one := R.one
@@ -76,17 +80,19 @@ theorem bias_fst (x : Bits m) (d : Sample) :
 theorem bias_snd (x : Bits d) (m : Sample) :
     bias (m := m.prod d) (fun u => x u.2) = bias x := m.avg_snd d (sign ∘ x)
 
-theorem Calibrated.left {R : Reading (m.prod d) n} (c : Calibrated R β r) :
-    Calibrated R.left β r :=
+theorem BiasConditions.left {R : BitHom (m.prod d) n} (c : BiasConditions R β r) :
+    BiasConditions R.left β r :=
   ⟨fun x e => c.copy _ ((bias_fst x d).trans e), fun x e => c.fair _ ((bias_fst x d).trans e)⟩
 
-theorem Calibrated.right {R : Reading (m.prod d) n} (c : Calibrated R β r) :
-    Calibrated R.right β r :=
+theorem BiasConditions.right {R : BitHom (m.prod d) n} (c : BiasConditions R β r) :
+    BiasConditions R.right β r :=
   ⟨fun x e => c.copy _ ((bias_snd x m).trans e), fun x e => c.fair _ ((bias_snd x m).trans e)⟩
 
+/-- Some experiment over K has an output bit x of bias p(β). Its image under
+every map satisfying the two bias conditions has bias p(r). -/
 def Computes (K : Subfield ℝ) (β : ℝ) (p : ℝ → ℝ) : Prop :=
   ∃ (m : Sample) (x : Bits m), Over K m ∧ bias x = p β ∧
-    ∀ (n : Sample) (R : Reading m n) (r : ℝ), Calibrated R β r → bias (R.Y x) = p r
+    ∀ (n : Sample) (R : BitHom m n) (r : ℝ), BiasConditions R β r → bias (R.map x) = p r
 
 namespace Computes
 
@@ -104,10 +110,11 @@ theorem one : Computes K β (fun _ => 1) :=
 theorem neg_one : Computes K β (fun _ => -1) :=
   ⟨coin, 1, over_coin K, bias_one _, fun _ R _ _ => by rw [R.one, bias_one]⟩
 
+/-- XOR of independent outputs realizes the product. -/
 theorem mul (hp : Computes K β p) (hq : Computes K β q) :
     Computes K β (fun t => p t * q t) := by
-  obtain ⟨a,x,ha,ex,px⟩ := hp
-  obtain ⟨b,y,hb,ey,py⟩ := hq
+  obtain ⟨a, x, ha, ex, px⟩ := hp
+  obtain ⟨b, y, hb, ey, py⟩ := hq
   have i := (independent a b).map x y
   refine ⟨a.prod b, _, ha.prod hb, (bias_mul i).trans ?_, ?_⟩
   · rw [bias_fst x b, bias_snd y a, ex, ey]
@@ -115,10 +122,11 @@ theorem mul (hp : Computes K β p) (hq : Computes K β q) :
     rw [R.add, bias_mul (R.ind _ _ i)]
     exact congrArg₂ (· * ·) (px n R.left t c.left) (py n R.right t c.right)
 
+/-- A fresh fair bit selects between the two outputs. -/
 theorem average (hp : Computes K β p) (hq : Computes K β q) :
-    Computes K β (fun t => (p t + q t)/2) := by
-  obtain ⟨a,x,ha,ex,px⟩ := hp
-  obtain ⟨b,y,hb,ey,py⟩ := hq
+    Computes K β (fun t => (p t + q t) / 2) := by
+  obtain ⟨a, x, ha, ex, px⟩ := hp
+  obtain ⟨b, y, hb, ey, py⟩ := hq
   let z : Bits (a.prod b) := fun w => x w.1
   let w : Bits (a.prod b) := fun w => y w.2
   have i := independent (a.prod b) coin
@@ -130,12 +138,13 @@ theorem average (hp : Computes K β p) (hq : Computes K β q) :
   · rw [bias_fst z, bias_fst w, bias_fst x, bias_snd y, ex, ey]
   · intro n R t c
     rw [R.select_eq, (selection _ _ _ (c.fair _ e) (R.ind _ _ j) (R.ind _ _ k)).1]
-    exact congrArg₂ (fun u v : ℝ => (u+v)/2)
+    exact congrArg₂ (fun u v : ℝ => (u + v) / 2)
       (px n R.left.left t c.left.left) (py n R.left.right t c.left.right)
 
 end Computes
 
-/-- A common nonzero scale avoids bounds on integer coefficients. -/
+/-- A pair of circuits computes a nonzero constant c and the function c · p.
+Tracking c as well as the output lets us combine differently scaled circuits. -/
 def Scaled (K : Subfield ℝ) (β : ℝ) (p : ℝ → ℝ) : Prop :=
   ∃ c : ℝ, c ≠ 0 ∧ Computes K β (fun _ => c) ∧ Computes K β (fun t => c * p t)
 
@@ -146,19 +155,21 @@ variable {p q : ℝ → ℝ}
 theorem of_computes (h : Computes K β p) : Scaled K β p :=
   ⟨1, one_ne_zero, Computes.one, by simpa⟩
 
+/-- For scales a and b, we average (a · p) · b and a · (b · q).
+The common scale of the sum is a · b / 2. -/
 theorem add (hp : Scaled K β p) (hq : Scaled K β q) : Scaled K β (fun t => p t + q t) := by
-  obtain ⟨a,na,ha,pa⟩ := hp
-  obtain ⟨b,nb,hb,pb⟩ := hq
-  refine ⟨a*b/2, div_ne_zero (mul_ne_zero na nb) two_ne_zero, ?_, ?_⟩
+  obtain ⟨a, na, ha, pa⟩ := hp
+  obtain ⟨b, nb, hb, pb⟩ := hq
+  refine ⟨a * b / 2, div_ne_zero (mul_ne_zero na nb) two_ne_zero, ?_, ?_⟩
   · simpa using (ha.mul hb).average Computes.zero
   · convert (pa.mul hb).average (ha.mul pb) using 1
     funext t
     ring
 
 theorem mul (hp : Scaled K β p) (hq : Scaled K β q) : Scaled K β (fun t => p t * q t) := by
-  obtain ⟨a,na,ha,pa⟩ := hp
-  obtain ⟨b,nb,hb,pb⟩ := hq
-  refine ⟨a*b, mul_ne_zero na nb, ha.mul hb, ?_⟩
+  obtain ⟨a, na, ha, pa⟩ := hp
+  obtain ⟨b, nb, hb, pb⟩ := hq
+  refine ⟨a * b, mul_ne_zero na nb, ha.mul hb, ?_⟩
   convert pa.mul pb using 1
   funext t
   ring
@@ -171,11 +182,13 @@ theorem nat (n : ℕ) : Scaled K β (fun _ => (n : ℝ)) := by
 theorem int (n : ℤ) : Scaled K β (fun _ => (n : ℝ)) := by
   cases n with
   | ofNat n => simpa using nat (K := K) (β := β) n
-  | negSucc n => simpa using (of_computes Computes.neg_one).mul (nat (K := K) (β := β) (n+1))
+  | negSucc n => simpa using (of_computes Computes.neg_one).mul (nat (K := K) (β := β) (n + 1))
 
+/-- For q = n / d, we use a · b · d as the scale and a · b · n as the output.
+This realizes a rational constant using only multiplication and averaging. -/
 theorem rat (q : ℚ) : Scaled K β (fun _ => (q : ℝ)) := by
-  obtain ⟨a,na,ha,pa⟩ := int (K := K) (β := β) q.num
-  obtain ⟨b,nb,hb,pb⟩ := nat (K := K) (β := β) q.den
+  obtain ⟨a, na, ha, pa⟩ := int (K := K) (β := β) q.num
+  obtain ⟨b, nb, hb, pb⟩ := nat (K := K) (β := β) q.den
   have nz : (q.den : ℝ) ≠ 0 := by exact_mod_cast q.den_ne_zero
   refine ⟨a * (b * q.den), mul_ne_zero na (mul_ne_zero nb nz), ha.mul pb, ?_⟩
   convert pa.mul hb using 1

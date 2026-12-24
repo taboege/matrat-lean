@@ -19,6 +19,7 @@ occur, and different variables may use different subsets of the alphabet.
 noncomputable section
 namespace Matrat
 
+/-- A finite probability space with one row for each point of its support. -/
 structure Sample where
   Ω : Type
   [finite : Fintype Ω]
@@ -28,6 +29,7 @@ structure Sample where
 
 attribute [instance] Sample.finite
 
+/-- The variables indexed by `I` separate the rows, so no joint outcome occurs twice. -/
 structure Law (I : Type) extends Sample where
   A : Type
   X : I → Ω → A
@@ -35,24 +37,28 @@ structure Law (I : Type) extends Sample where
 
 variable {I : Type} (L : Law I)
 
+/-- Each variable takes at most two values. Constant variables are allowed. -/
 def Law.binary : Prop :=
   ∀ i, ∃ a b, ∀ u, L.X i u = a ∨ L.X i u = b
 
 /-- The smallest real subfield containing all joint probabilities, hence also ℚ. -/
 def Law.field : Subfield ℝ := Subfield.closure (Set.range L.p)
 
-/-- The three sets of indices need not be disjoint. -/
+/-- Conditional independence of the left and right tuples given the third tuple.
+The three sets of indices may overlap. -/
 structure CI (I : Type) where
   left : Set I
   right : Set I
   given : Set I
 
-/-- An elementary statement may have i = j. This expresses functional dependence. -/
+/-- Both sides are singletons outside the conditioning set. For i = j the statement
+says that the conditioning tuple determines variable i. -/
 def CI.elementary (c : CI I) : Prop :=
   ∃ i j, c.left = {i} ∧ c.right = {j} ∧ i ∉ c.given ∧ j ∉ c.given
 
 def Law.agree (s : Set I) (u v : L.Ω) : Prop := ∀ i ∈ s, L.X i u = L.X i v
 
+/-- The value of f is determined by the variables in s. -/
 def Law.depends (s : Set I) (f : L.Ω → ℝ) : Prop :=
   ∀ u v, L.agree s u v → f u = f v
 
@@ -69,7 +75,9 @@ def Law.holds (c : CI I) : Prop :=
     L.onFiber c.given u (fun v => f v * g v) * L.onFiber c.given u (fun _ => 1) =
       L.onFiber c.given u f * L.onFiber c.given u g
 
-/-- The sole conclusion asserts that variable n is constant. -/
+/-- A counterexample satisfies all premises and makes variable n nonconstant.
+The sole conclusion asserts independence of this variable from itself. -/
 def Law.counterexample (Γ : Set (CI I)) (n : I) : Prop :=
   (∀ c ∈ Γ, L.holds c) ∧ ¬ L.holds ⟨{n}, {n}, ∅⟩
+
 end Matrat

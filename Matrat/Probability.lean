@@ -12,12 +12,13 @@ public import Mathlib.Tactic.Ring
 noncomputable section
 namespace Matrat
 
-abbrev B := ZMod 2
+/-- Addition and multiplication of bits are XOR and AND. -/
+abbrev Bit := ZMod 2
 
-theorem bit (x : B) : x = 0 ∨ x = 1 := by revert x; decide
-@[simp] theorem twice (x : B) : x + x = 0 := by revert x; decide
-@[simp] theorem square (x : B) : x * x = x := by revert x; decide
-@[simp] theorem cancel (x y : B) : x + (x + y) = y := by revert x y; decide
+theorem bit_cases (x : Bit) : x = 0 ∨ x = 1 := by revert x; decide
+@[simp] theorem bit_add_self (x : Bit) : x + x = 0 := by revert x; decide
+@[simp] theorem bit_mul_self (x : Bit) : x * x = x := by revert x; decide
+@[simp] theorem bit_add_cancel (x y : Bit) : x + (x + y) = y := by revert x y; decide
 
 namespace Sample
 
@@ -45,6 +46,7 @@ theorem avg_pos (f : m.Ω → ℝ) (h : ∀ u, 0 ≤ f u) (u : m.Ω) (hu : 0 < f
   Finset.sum_pos' (fun v _ => mul_nonneg (m.pos v).le (h v))
     ⟨u, Finset.mem_univ _, mul_pos (m.pos u) hu⟩
 
+/-- Independence tested against all real functions of each variable. -/
 def Ind {A C : Type} (X : m.Ω → A) (Y : m.Ω → C) : Prop :=
   ∀ (f : A → ℝ) (g : C → ℝ),
     m.avg (fun u => f (X u) * g (Y u)) =
@@ -57,7 +59,7 @@ abbrev prod : Sample where
   total := by simp [Fintype.sum_prod_type, ← Finset.mul_sum, n.total, m.total]
 
 theorem avg_prod (f : m.Ω × n.Ω → ℝ) :
-    (m.prod n).avg f = m.avg (fun x => n.avg (fun y => f (x,y))) := by
+    (m.prod n).avg f = m.avg (fun x => n.avg (fun y => f (x, y))) := by
   rw [avg, Fintype.sum_prod_type]
   simp [avg, Finset.mul_sum, mul_assoc]
 
@@ -71,14 +73,11 @@ theorem avg_prod (f : m.Ω × n.Ω → ℝ) :
 
 theorem independent : (m.prod n).Ind (A := m.Ω) (C := n.Ω) Prod.fst Prod.snd := by
   intro f g
-  rw [avg_fst m n f, avg_snd m n g, avg, Fintype.sum_prod_type]
-  simp [avg, Finset.sum_mul, Finset.mul_sum]
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro x _
-  apply Finset.sum_congr rfl
-  intro y _
-  ring
+  have inner (x : m.Ω) : n.avg (fun y => f x * g y) = f x * n.avg g := by
+    simp_rw [mul_comm (f x)]
+    exact n.avg_mul _ _
+  rw [avg_fst m n f, avg_snd m n g, avg_prod]
+  simp only [inner, avg_mul]
 
 variable {m} {A C D E : Type} {X : m.Ω → A} {Y : m.Ω → C}
 
@@ -100,14 +99,17 @@ theorem Ind.snd (h : m.Ind X Y) (n : Sample) :
   intro f g
   simpa only [avg_prod, avg_const] using h f g
 
-/-- On a positive support independence allows any two observations to coexist. -/
+/-- The support of an independent pair is the product of the two supports. -/
 theorem Ind.mix (h : m.Ind X Y) (u v : m.Ω) :
     ∃ w, X w = X u ∧ Y w = Y v := by
   classical
   let f (x : A) : ℝ := if x = X u then 1 else 0
   let g (y : C) : ℝ := if y = Y v then 1 else 0
-  have hp := mul_pos (m.avg_pos (fun w => f (X w)) (by intro; unfold f; split <;> simp) u (by simp [f]))
-    (m.avg_pos (fun w => g (Y w)) (by intro; unfold g; split <;> simp) v (by simp [g]))
+  have hf := m.avg_pos (fun w => f (X w))
+    (by intro; unfold f; split <;> simp) u (by simp [f])
+  have hg := m.avg_pos (fun w => g (Y w))
+    (by intro; unfold g; split <;> simp) v (by simp [g])
+  have hp := mul_pos hf hg
   rw [← h f g] at hp
   by_contra! hn
   have hz : (fun w => f (X w) * g (Y w)) = fun _ => (0 : ℝ) := by
@@ -136,13 +138,39 @@ variable {I : Type} (L : Law I)
 @[simp] theorem empty (u : L.Ω) (f) :
     L.onFiber ∅ u f = L.toSample.avg f := by simp [onFiber, agree, Sample.avg]
 
-theorem uncond (s t : Set I) : L.holds ⟨s,t,∅⟩ ↔
+theorem uncond (s t : Set I) : L.holds ⟨s, t, ∅⟩ ↔
     ∀ f g, L.depends s f → L.depends t g →
       L.toSample.avg (fun u => f u * g u) = L.toSample.avg f * L.toSample.avg g := by
   simp [holds]
 
+/-- A nonnegative function positive somewhere on the fiber has positive integral. -/
+theorem onFiber_pos {s : Set I} {u v : L.Ω} (f : L.Ω → ℝ)
+    (hf : ∀ w, 0 ≤ f w) (hv : 0 < f v) (he : L.agree s u v) :
+    0 < L.onFiber s u f := by
+  classical
+  apply Finset.sum_pos'
+  · intro w _
+    split
+    · exact mul_nonneg (L.pos w).le (hf w)
+    · exact le_rfl
+  · exact ⟨v, Finset.mem_univ _, by rw [ite_eq_left he]; exact mul_pos (L.pos v) hv⟩
+
+theorem onFiber_of_depends (s : Set I) (u : L.Ω) (f : L.Ω → ℝ) (hf : L.depends s f) :
+    L.onFiber s u f = L.onFiber s u (fun _ => 1) * f u := by
+  classical
+  unfold onFiber
+  rw [Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro v _
+  by_cases e : L.agree s u v
+  · simp [e, hf u v e]
+  · simp [e]
+
+/-- A variable is conditionally independent of itself exactly when it is constant
+on each conditioning fiber. Two distinct values would give disjoint events of
+positive conditional probability. -/
 theorem fd (i : I) (s : Set I) :
-    L.holds ⟨{i},{i},s⟩ ↔ ∀ u v, L.agree s u v → L.X i u = L.X i v := by
+    L.holds ⟨{i}, {i}, s⟩ ↔ ∀ u v, L.agree s u v → L.X i u = L.X i v := by
   classical
   constructor
   · intro h u v e
@@ -151,16 +179,10 @@ theorem fd (i : I) (s : Set I) :
     let g (w : L.Ω) : ℝ := if L.X i w = L.X i u then 0 else 1
     have hf : L.depends {i} f := fun a b hab => by simp [f, hab i (by simp)]
     have hg : L.depends {i} g := fun a b hab => by simp [g, hab i (by simp)]
-    have pos (k : L.Ω → ℝ) (hk : ∀ w, 0 ≤ k w) (w) (hw : 0 < k w) (he : L.agree s u w) :
-        0 < L.onFiber s u k := by
-      apply Finset.sum_pos'
-      · intro x _
-        split
-        · exact mul_nonneg (L.pos x).le (hk x)
-        · exact le_rfl
-      · exact ⟨w, Finset.mem_univ _, by rw [ite_eq_left he]; exact mul_pos (L.pos _) hw⟩
-    have hp := mul_pos (pos f (by intro; unfold f; split <;> simp) u (by simp [f]) (fun _ _ => rfl))
-      (pos g (by intro; unfold g; split <;> simp) v (by simp [g, Ne.symm ne]) e)
+    have pf : 0 < L.onFiber s u f := L.onFiber_pos f
+      (by intro; unfold f; split <;> simp) (v := u) (by simp [f]) (fun _ _ => rfl)
+    have pg := L.onFiber_pos g (by intro; unfold g; split <;> simp) (by simp [g, Ne.symm ne]) e
+    have hp := mul_pos pf pg
     rw [← h f g hf hg u] at hp
     have hz : (fun w => f w * g w) = fun _ => (0 : ℝ) := by
       funext w
@@ -168,17 +190,12 @@ theorem fd (i : I) (s : Set I) :
     rw [hz] at hp
     simp [onFiber] at hp
   · intro h f g hf hg u
-    have eq (k) (hk : L.depends {i} k) :
-        L.onFiber s u k = L.onFiber s u (fun _ => 1) * k u := by
-      unfold onFiber
-      rw [Finset.sum_mul]
-      apply Finset.sum_congr rfl
-      intro v _
-      by_cases a : L.agree s u v
-      · have b : L.agree {i} u v := by simpa [agree] using h _ _ a
-        simp [a, hk u v b]
-      · simp [a]
-    rw [eq _ (fun a b e => congrArg₂ (· * ·) (hf a b e) (hg a b e)), eq f hf, eq g hg]
+    have determines (v w) (e : L.agree s v w) : L.agree {i} v w := by
+      simpa [agree] using h _ _ e
+    have hf' : L.depends s f := fun v w e => hf v w (determines v w e)
+    have hg' : L.depends s g := fun v w e => hg v w (determines v w e)
+    rw [L.onFiber_of_depends s u _ (fun v w e => congrArg₂ (· * ·) (hf' v w e) (hg' v w e)),
+      L.onFiber_of_depends _ _ _ hf', L.onFiber_of_depends _ _ _ hg']
     ring
 
 end Law
