@@ -78,8 +78,7 @@ This is a very concise overview of the kind of techniques that go into the proof
 
 ## Citation and license
 
-Tobias Boege. *Lean formalization of a Universality theorem for probability fields of discrete conditional independence structures*, v0.1.0. Zenodo.
-[DOI: `10.5281/zenodo.25685601`](https://doi.org/10.5281/zenodo.25685601).
+Tobias Boege. *Lean formalization of a Universality theorem for probability fields of discrete conditional independence structures*, v0.1.0. GitHub: <https://github.com/taboege/matrat-lean>.
 
 The formalization is released under the [Apache License 2.0](LICENSE).
 
