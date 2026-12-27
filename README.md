@@ -17,13 +17,19 @@ Taking $\alpha$ irrational implies the existence of a semimatroid with
 no rational realization, answering [Matúš's question](https://doi.org/10.1017/S0963548399003740)
 in the negative.
 
-**At the moment there is only an AI-generated manuscript containing the
-proof in English. I have spent a bit of time interactively improving
-certain aspects of the presentation through an AI agent in order to
-understand the entire proof better. That document is not in a presentable
-state and therefore not included here. I am working on a human-written
-exposition of the core ideas of the proof and how they embed into the
-existing literature.**
+## Status
+
+**This is work in progress.**
+
+The Lean statements still have to be thoroughly reviewed. At the moment
+there is only an AI-generated manuscript containing the proof in English.
+I have spent a bit of time interactively improving certain aspects of the
+presentation through an AI agent in order to understand the entire proof
+better. That document is not in a presentable state and therefore not
+included here.
+
+I am working on a human-written exposition of the core ideas of the proof
+and how they embed into the existing literature.
 
 ## Audit
 
