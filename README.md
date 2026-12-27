@@ -22,7 +22,8 @@ proof in English. I have spent a bit of time interactively improving
 certain aspects of the presentation through an AI agent in order to
 understand the entire proof better. That document is not in a presentable
 state and therefore not included here. I am working on a human-written
-exposition of the core ideas of the proof.**
+exposition of the core ideas of the proof and how they embed into the
+existing literature.**
 
 ## Audit
 
