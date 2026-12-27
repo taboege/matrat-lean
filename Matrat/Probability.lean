@@ -1,6 +1,7 @@
 module
 
 public import Matrat.Definitions
+public import Mathlib.Algebra.GroupWithZero.Indicator
 public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Tactic.Linarith
@@ -135,13 +136,129 @@ namespace Law
 
 variable {I : Type} (L : Law I)
 
+/-!
+## From event probabilities to expectations
+
+On a fixed conditioning fiber we first test the probability identity with
+indicators of tuple values. A function of a tuple is a linear combination
+of these indicators. We extend the identity one argument at a time.
+-/
+
+def agree (s : Set I) (u v : L.Ω) : Prop := ∀ i ∈ s, L.X i u = L.X i v
+
+theorem tuple_eq_iff (s : Set I) (u v : L.Ω) : L.tuple s u = L.tuple s v ↔ L.agree s u v :=
+  ⟨fun e i hi => congrFun e ⟨i, hi⟩, fun e => funext fun i => e i i.property⟩
+
+/-- The value of f is determined by the variables in s. -/
+def depends (s : Set I) (f : L.Ω → ℝ) : Prop :=
+  ∀ u v, L.agree s u v → f u = f v
+
+/-- Unnormalized expectation on the conditioning fiber through u. -/
+def onFiber (s : Set I) (u : L.Ω) (f : L.Ω → ℝ) : ℝ := by
+  classical
+  exact ∑ v, if L.agree s u v then L.p v * f v else 0
+
+private def Factors (k : Set I) (u : L.Ω) (f g : L.Ω → ℝ) : Prop :=
+  L.onFiber k u (f * g) * L.onFiber k u 1 = L.onFiber k u f * L.onFiber k u g
+
+private theorem factors_symm (k : Set I) (u : L.Ω) (f g : L.Ω → ℝ) :
+    L.Factors k u f g ↔ L.Factors k u g f := by
+  unfold Factors
+  rw [mul_comm f, mul_comm (L.onFiber k u f)]
+
+private theorem prob_inter_fiber (k : Set I) (u : L.Ω) (E : Set L.Ω) :
+    L.prob (E ∩ {v | L.tuple k v = L.tuple k u}) = L.onFiber k u (E.indicator 1) := by
+  classical
+  unfold prob onFiber
+  apply Finset.sum_congr rfl
+  intro v _
+  have eq : L.tuple k v = L.tuple k u ↔ L.agree k u v := eq_comm.trans (L.tuple_eq_iff k u v)
+  by_cases e : L.agree k u v <;> simp [Set.indicator_apply, eq, e]
+
+/-- On a supported fiber the four probabilities are the integrals of the
+product of the two indicators, of 1, and of the two indicators separately. -/
+private theorem prob_iff_factors (k : Set I) (u : L.Ω) (A B : Set L.Ω) :
+    let C := {v | L.tuple k v = L.tuple k u}
+    L.prob (A ∩ B ∩ C) * L.prob C = L.prob (A ∩ C) * L.prob (B ∩ C) ↔
+      L.Factors k u (A.indicator 1) (B.indicator 1) := by
+  have mass := L.prob_inter_fiber k u Set.univ
+  rw [Set.univ_inter, Set.indicator_univ] at mass
+  simp only [L.prob_inter_fiber, mass, Set.inter_indicator_one, Factors]
+
+private def tupleIndicator (s : Set I) (a : s → L.A) : L.Ω → ℝ :=
+  ({v | L.tuple s v = a} : Set L.Ω).indicator 1
+
+private theorem depends_indicator (s : Set I) (a : s → L.A) :
+    L.depends s (L.tupleIndicator s a) := by
+  classical
+  intro u v e
+  simp [tupleIndicator, Set.indicator_apply, (L.tuple_eq_iff _ _ _).mpr e]
+
+/-- We partition the sum by the values of the left tuple. Only values
+attained on the finite support enter the sum. -/
+private theorem factors_of_indicators (k s : Set I) (u : L.Ω) (f g : L.Ω → ℝ)
+    (hf : L.depends s f) (h : ∀ a, L.Factors k u (L.tupleIndicator s a) g) :
+    L.Factors k u f g := by
+  classical
+  obtain ⟨φ, ef⟩ := factor (L.tuple s) f (fun v w e => hf v w ((L.tuple_eq_iff s v w).mp e))
+  let values := Finset.univ.image (L.tuple s)
+  have expand (w : L.Ω → ℝ) :
+      L.onFiber k u (f * w) =
+        ∑ a ∈ values, φ a * L.onFiber k u (L.tupleIndicator s a * w) := by
+    unfold onFiber
+    simp only [Finset.mul_sum]
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro v hv
+    rw [Finset.sum_eq_single_of_mem (L.tuple s v) (Finset.mem_image_of_mem _ hv)]
+    · by_cases e : L.agree k u v <;> simp [e, ef, tupleIndicator, mul_left_comm]
+    · intro a _ ha
+      simp [tupleIndicator, Ne.symm ha]
+  have expand_f := expand 1
+  simp only [mul_one] at expand_f
+  unfold Factors at h ⊢
+  rw [expand g, expand_f, Finset.sum_mul, Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro a _
+  rw [mul_assoc, h a, mul_assoc]
+
+/-- The joint probability identity is equivalent to factorization of conditional
+expectations for every pair of functions of the two tuples. Multiplication by
+the square of the fiber mass clears the denominators. -/
+theorem holds_iff_factorization (s t k : Set I) :
+    L.holds ⟨s, t, k⟩ ↔ ∀ f g, L.depends s f → L.depends t g → ∀ u,
+      L.onFiber k u (fun v => f v * g v) * L.onFiber k u (fun _ => 1) =
+        L.onFiber k u f * L.onFiber k u g := by
+  change _ ↔ ∀ f g, L.depends s f → L.depends t g → ∀ u, L.Factors k u f g
+  constructor
+  · intro h f g hf hg u
+    apply L.factors_of_indicators k s u f g hf
+    intro a
+    rw [L.factors_symm]
+    apply L.factors_of_indicators k t u g _ hg
+    intro b
+    rw [L.factors_symm]
+    exact (L.prob_iff_factors k u {v | L.tuple s v = a} {v | L.tuple t v = b}).mp
+      (h a b (L.tuple k u))
+  · intro h a b z
+    by_cases hz : ∃ u, L.tuple k u = z
+    · obtain ⟨u, rfl⟩ := hz
+      exact (L.prob_iff_factors k u {v | L.tuple s v = a} {v | L.tuple t v = b}).mpr
+        (h _ _ (L.depends_indicator s a) (L.depends_indicator t b) u)
+    · -- If the conditioning value never occurs, all four probabilities vanish.
+      have empty : {v | L.tuple k v = z} = ∅ := Set.eq_empty_of_forall_notMem
+        (fun v e => hz ⟨v, e⟩)
+      simp [empty, prob]
+
+/-! ## Unconditional independence and functional dependence -/
+
 @[simp] theorem empty (u : L.Ω) (f) :
     L.onFiber ∅ u f = L.toSample.avg f := by simp [onFiber, agree, Sample.avg]
 
 theorem uncond (s t : Set I) : L.holds ⟨s, t, ∅⟩ ↔
     ∀ f g, L.depends s f → L.depends t g →
       L.toSample.avg (fun u => f u * g u) = L.toSample.avg f * L.toSample.avg g := by
-  simp [holds]
+  simp [holds_iff_factorization]
 
 /-- A nonnegative function positive somewhere on the fiber has positive integral. -/
 theorem onFiber_pos {s : Set I} {u v : L.Ω} (f : L.Ω → ℝ)
@@ -172,6 +289,7 @@ positive conditional probability. -/
 theorem fd (i : I) (s : Set I) :
     L.holds ⟨{i}, {i}, s⟩ ↔ ∀ u v, L.agree s u v → L.X i u = L.X i v := by
   classical
+  rw [L.holds_iff_factorization]
   constructor
   · intro h u v e
     by_contra ne

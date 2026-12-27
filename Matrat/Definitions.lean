@@ -7,12 +7,15 @@ public import Mathlib.Algebra.Field.Subfield.Basic
 public import Mathlib.RingTheory.Algebraic.Defs
 
 /-!
-# Finite conditional independence
+# Probability fields of finite conditional independence structures
 
-A sample lists the support, so all its weights are positive. In a joint law
-each row is distinct. Thus the weights are precisely the nonzero elementary
-probabilities. The alphabet is unrestricted. Only finitely many values
-occur, and different variables may use different subsets of the alphabet.
+## 1. Finite joint distributions
+
+We represent a joint distribution by a table. A row `u` has probability
+`p u` and entries `X i u` in the columns indexed by `i`. We list only rows
+of positive probability. All omitted outcomes have probability zero.
+The variables may take values in different finite subsets of a common
+alphabet `A`. There is no bound on the sizes of these subsets.
 -/
 
 @[expose] public section
@@ -29,7 +32,7 @@ structure Sample where
 
 attribute [instance] Sample.finite
 
-/-- The variables indexed by `I` separate the rows, so no joint outcome occurs twice. -/
+/-- The condition `separate` says that no two rows have the same joint outcome. -/
 structure Law (I : Type) extends Sample where
   A : Type
   X : I → Ω → A
@@ -37,46 +40,68 @@ structure Law (I : Type) extends Sample where
 
 variable {I : Type} (L : Law I)
 
+/-- The probability of an event is the sum of the probabilities of its rows. -/
+def Law.prob (E : Set L.Ω) : ℝ := by
+  classical
+  exact ∑ u, if u ∈ E then L.p u else 0
+
+/-!
+## 2. Probability fields and binary distributions
+
+Since the rows are distinct, their weights are exactly the nonzero joint
+probabilities. They generate the smallest subfield of ℝ containing them,
+which contains ℚ automatically.
+-/
+
+def Law.field : Subfield ℝ := Subfield.closure (Set.range L.p)
+
 /-- Each variable takes at most two values. Constant variables are allowed. -/
 def Law.binary : Prop :=
   ∀ i, ∃ a b, ∀ u, L.X i u = a ∨ L.X i u = b
 
-/-- The smallest real subfield containing all joint probabilities, hence also ℚ. -/
-def Law.field : Subfield ℝ := Subfield.closure (Set.range L.p)
+/-!
+## 3. Conditional independence and functional dependence
 
-/-- Conditional independence of the left and right tuples given the third tuple.
-The three sets of indices may overlap. -/
+A conditional independence statement specifies three sets of variables.
+We fix a value of each tuple and write A, B and C for the events that
+the left, right and conditioning tuples take these values. We require
+
+  P(A ∩ B ∩ C) P(C) = P(A ∩ C) P(B ∩ C).
+
+This identity also holds when P(C) = 0. The sets of variables may overlap,
+so we quantify the three tuple values independently.
+-/
+
 structure CI (I : Type) where
   left : Set I
   right : Set I
   given : Set I
 
-/-- Both sides are singletons outside the conditioning set. For i = j the statement
-says that the conditioning tuple determines variable i. -/
+/-- The entries of row `u` in the columns belonging to `s`. -/
+def Law.tuple (s : Set I) (u : L.Ω) : s → L.A := fun i => L.X i u
+
+def Law.holds (c : CI I) : Prop :=
+  ∀ (a : c.left → L.A) (b : c.right → L.A) (z : c.given → L.A),
+    let A := {u | L.tuple c.left u = a}
+    let B := {u | L.tuple c.right u = b}
+    let C := {u | L.tuple c.given u = z}
+    L.prob (A ∩ B ∩ C) * L.prob C = L.prob (A ∩ C) * L.prob (B ∩ C)
+
+/-- An elementary statement has one variable on each side outside the
+conditioning set. We allow i = j. In this case each conditional probability
+of a value of that variable satisfies p² = p, so the conditioning tuple
+determines the variable. -/
 def CI.elementary (c : CI I) : Prop :=
   ∃ i j, c.left = {i} ∧ c.right = {j} ∧ i ∉ c.given ∧ j ∉ c.given
 
-def Law.agree (s : Set I) (u v : L.Ω) : Prop := ∀ i ∈ s, L.X i u = L.X i v
+/-!
+## 4. Implications and counterexamples
 
-/-- The value of f is determined by the variables in s. -/
-def Law.depends (s : Set I) (f : L.Ω → ℝ) : Prop :=
-  ∀ u v, L.agree s u v → f u = f v
+The premises are the statements in Γ. The single conclusion says that
+variable n is independent of itself without conditioning, equivalently
+that it is constant. A counterexample satisfies Γ and violates the conclusion.
+-/
 
-/-- Unnormalized expectation on the conditioning fiber through u. -/
-def Law.onFiber (s : Set I) (u : L.Ω) (f : L.Ω → ℝ) : ℝ := by
-  classical
-  exact ∑ v, if L.agree s u v then L.p v * f v else 0
-
-/-- For each conditioning value of positive probability, the conditional expectation
-of the product factors for all functions of the two tuples. Multiplying through
-by the squared mass of the conditioning fiber removes the denominators. -/
-def Law.holds (c : CI I) : Prop :=
-  ∀ f g, L.depends c.left f → L.depends c.right g → ∀ u,
-    L.onFiber c.given u (fun v => f v * g v) * L.onFiber c.given u (fun _ => 1) =
-      L.onFiber c.given u f * L.onFiber c.given u g
-
-/-- A counterexample satisfies all premises and makes variable n nonconstant.
-The sole conclusion asserts independence of this variable from itself. -/
 def Law.counterexample (Γ : Set (CI I)) (n : I) : Prop :=
   (∀ c ∈ Γ, L.holds c) ∧ ¬ L.holds ⟨{n}, {n}, ∅⟩
 

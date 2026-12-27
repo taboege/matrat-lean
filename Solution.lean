@@ -3,13 +3,22 @@ module
 public import Matrat.Assembly
 public import Mathlib.NumberTheory.Real.Irrational
 
+/-!
+# Proofs of the two theorems in `Challenge.lean`
+
+`Challenge.lean` contains both statements and all their project-specific
+definitions in one file. In particular, it defines conditional independence
+by an identity of event probabilities. `Law.holds_iff_factorization` proves
+the equivalent expectation criterion used in the proofs below.
+-/
+
 @[expose] public section
 noncomputable section
 namespace Matrat
 
-/-- The same implication works for every real subfield K. Taking K to be the
-field of any counterexample shows that this field contains α. A binary
-counterexample attains equality with ℚ(α). -/
+/-- A counterexample over K exists exactly when α belongs to K. In particular
+the field of every counterexample contains α. A binary counterexample attains
+the least possible field ℚ(α). -/
 theorem universality (α : ℝ) (h : IsAlgebraic ℚ α) :
     ∃ (I : Type) (_ : Finite I) (Γ : Set (CI I)) (n : I), Γ.Finite ∧
       (∀ c ∈ Γ, c.elementary) ∧

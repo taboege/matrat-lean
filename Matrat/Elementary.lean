@@ -17,6 +17,7 @@ namespace Matrat.Law
 variable {I : Type} (L : Law I) (s t k : Set I)
 
 theorem symmetry : L.holds ⟨s, t, k⟩ ↔ L.holds ⟨t, s, k⟩ := by
+  rw [L.holds_iff_factorization, L.holds_iff_factorization]
   constructor <;> intro h f g hf hg u <;>
     simpa only [mul_comm (g _), mul_comm (L.onFiber k u g)] using h g f hg hf u
 
@@ -55,18 +56,18 @@ theorem mean_of_holds (h : L.holds ⟨s, t, k⟩) (f) (hf : L.depends s f) (u) :
     by_cases a : L.agree t u v <;> simp [g, L.agree_union, a]
   rw [mean, mean, div_eq_div_iff (L.fiber_pos _ _).ne' (L.fiber_pos _ _).ne',
     ← restrict, ← restrict]
-  simpa using h f g hf hg u
+  simpa using (L.holds_iff_factorization s t k).mp h f g hf hg u
 
 /-- Conversely, partition each k-fiber by the values of t. On each part, g
 is constant and the mean of f agrees with its mean on the entire fiber. -/
 theorem holds_of_mean (h : ∀ f, L.depends s f → ∀ u, L.mean (t ∪ k) u f = L.mean k u f) :
     L.holds ⟨s, t, k⟩ := by
   classical
+  apply (L.holds_iff_factorization s t k).mpr
   intro f g hf hg u
   let rows := Finset.univ.filter (L.agree k u)
-  let key (v : L.Ω) (i : t) := L.X i v
-  have key_eq (v w) : key v = key w ↔ L.agree t v w :=
-    ⟨fun e i hi => congrFun e ⟨i, hi⟩, fun e => funext fun i => e i i.property⟩
+  let key := L.tuple t
+  have key_eq := L.tuple_eq_iff t
   have split_sum (p : L.Ω → ℝ) : L.onFiber k u p =
       ∑ z ∈ rows.image key, ∑ v ∈ rows with key v = z, L.p v * p v := by
     rw [Finset.sum_fiberwise_of_maps_to (fun _ => Finset.mem_image_of_mem key)]
@@ -105,8 +106,9 @@ theorem mean_test : L.holds ⟨s, t, k⟩ ↔
 /-- The chain rule splits the tuple on the right in two. -/
 theorem chain (a : Set I) : L.holds ⟨s, a ∪ t, k⟩ ↔
     L.holds ⟨s, t, k⟩ ∧ L.holds ⟨s, a, t ∪ k⟩ := by
-  have smaller (h : L.holds ⟨s, a ∪ t, k⟩) : L.holds ⟨s, t, k⟩ :=
-    fun f g hf hg => h f g hf (fun u v e => hg u v (fun i hi => e i (Or.inr hi)))
+  have smaller (h : L.holds ⟨s, a ∪ t, k⟩) : L.holds ⟨s, t, k⟩ := by
+    rw [L.holds_iff_factorization] at h ⊢
+    exact fun f g hf hg => h f g hf (fun u v e => hg u v (fun i hi => e i (Or.inr hi)))
   constructor
   · intro h
     refine ⟨smaller h, (L.mean_test _ _ _).mpr ?_⟩

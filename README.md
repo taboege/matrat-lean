@@ -26,11 +26,22 @@ exposition of the core ideas of the proof.**
 
 ## Audit
 
-[Challenge.lean](Challenge.lean) imports only Mathlib. It contains the
-definitions and statements of `Matrat.universality` and `Matrat.irrational`.
-The two proof holes are intentional. [Comparator](comparator.json) checks
-[Solution.lean](Solution.lean) against these statements and definitions,
-allowing only `propext`, `Quot.sound` and `Classical.choice`.
+**Checking the mathematics of the statements.** [Challenge.lean](Challenge.lean)
+imports only Mathlib. Sections 1–4 define all the objects used in the two
+theorems in Section 5. In particular, `Law.holds` expresses conditional
+independence by the identity
+$P(A \cap B \cap C)P(C)=P(A \cap C)P(B \cap C)$.
+The two sides may refer to the same variable, which includes functional
+dependence. The two `sorry` proofs are intentional placeholders.
+
+**Checking the proofs.** [Comparator](comparator.json) checks that
+[Solution.lean](Solution.lean) proves `Matrat.universality` and
+`Matrat.irrational` with the statements and definitions in the challenge.
+The only permitted axioms are `propext`, `Quot.sound` and `Classical.choice`.
+The equivalence between the probability identity and the expectation
+criterion used in the proof is itself proved in
+[Matrat/Probability.lean](Matrat/Probability.lean) as
+`Law.holds_iff_factorization`.
 
 Lean and Mathlib are pinned to v4.37.1. The proof builds with
 `LEAN_NUM_THREADS=1 lake build`. On Linux with Bubblewrap, the following
